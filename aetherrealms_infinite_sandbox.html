@@ -1,0 +1,2034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AetherRealms: Infinite Pixel Sandbox</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0a1118;
+    font-family: 'Press Start 2P', monospace;
+    color: #f1f5f9;
+  }
+  canvas {
+    display: block;
+    width: 100%; height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* Retro Pixel UI Frame Styling */
+  .pixel-box {
+    background: rgba(16, 24, 34, 0.88);
+    border: 2px solid #94a3b8;
+    box-shadow: inset 0 0 0 2px #1e293b, 0 4px 12px rgba(0, 0, 0, 0.65);
+  }
+  .pixel-btn {
+    background: rgba(24, 34, 48, 0.9);
+    border: 2px solid #7c8b9e;
+    box-shadow: inset 0 -3px 0 #0f172a, 0 3px 6px rgba(0,0,0,0.5);
+    color: #e2e8f0;
+    cursor: pointer;
+    transition: transform 0.06s, border-color 0.12s, background 0.12s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pixel-btn:hover { border-color: #fbbf24; background: rgba(38, 52, 72, 0.95); }
+  .pixel-btn:active, .pixel-btn.active {
+    transform: translateY(2px);
+    border-color: #f59e0b;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.7);
+  }
+
+  /* HUD Layout */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 12px;
+  }
+  .hud-top {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  }
+  .hud-profile {
+    display: flex; align-items: center; gap: 10px; pointer-events: auto;
+  }
+  #portrait-canvas {
+    width: 58px; height: 58px;
+    border: 2px solid #d4af37;
+    background: #131c26;
+    box-shadow: inset 0 0 0 2px #0f172a, 0 4px 10px rgba(0,0,0,0.7);
+  }
+  .stats-col { display: flex; flex-direction: column; gap: 6px; }
+  .hearts-row { display: flex; gap: 5px; }
+  .heart-icon { width: 18px; height: 18px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.8)); }
+  .stamina-bar-wrap {
+    width: 148px; height: 10px;
+    background: #0f172a; border: 2px solid #475569;
+    position: relative; overflow: hidden;
+  }
+  #stamina-fill {
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, #0284c7, #38bdf8, #bae6fd);
+    transition: width 0.08s linear;
+  }
+  .counters-row {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 11px; text-shadow: 2px 2px 0 #000;
+  }
+  .counter-item { display: flex; align-items: center; gap: 5px; }
+
+  /* Center Biome & Coordinates Banner */
+  .hud-center-info {
+    text-align: center; pointer-events: none;
+    text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+  }
+  #biome-title { font-size: 11px; color: #e2e8f0; letter-spacing: 0.5px; }
+  #coords-text { font-size: 8px; color: #94a3b8; margin-top: 5px; }
+
+  /* Top-Right Minimap & Menu Buttons */
+  .hud-top-right { display: flex; align-items: flex-start; gap: 8px; pointer-events: auto; }
+  #minimap-wrap {
+    position: relative; width: 136px; height: 74px;
+    border: 2px solid #94a3b8; background: #09131c;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.7);
+    overflow: hidden;
+  }
+  #minimap-canvas { width: 100%; height: 100%; }
+  .top-icon-btn { width: 42px; height: 42px; font-size: 11px; flex-direction: column; gap: 3px; }
+  .top-icon-btn span { font-size: 6px; color: #94a3b8; }
+
+  /* Bottom Bar: Touch Controls + 9-Slot Hotbar */
+  .hud-bottom {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 8px;
+  }
+  .control-pad { display: flex; gap: 8px; pointer-events: auto; }
+  .ctrl-btn {
+    width: 54px; height: 54px; flex-direction: column; gap: 4px;
+    font-size: 9px;
+  }
+  .ctrl-btn .sub { font-size: 7px; color: #94a3b8; }
+  .ctrl-btn.highlight { border-color: #f59e0b; }
+
+  /* Hotbar */
+  #hotbar {
+    display: flex; gap: 4px; padding: 5px;
+    pointer-events: auto;
+  }
+  .hotbar-slot {
+    width: 44px; height: 44px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 2px solid #475569;
+    position: relative; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .hotbar-slot.selected {
+    border-color: #fbbf24;
+    background: rgba(51, 65, 85, 0.9);
+    transform: translateY(-3px);
+    box-shadow: 0 4px 10px rgba(251, 191, 36, 0.35);
+  }
+  .slot-key {
+    position: absolute; top: 2px; left: 3px;
+    font-size: 7px; color: #94a3b8;
+  }
+  .slot-count {
+    position: absolute; bottom: 2px; right: 3px;
+    font-size: 8px; color: #fff; text-shadow: 1px 1px 0 #000;
+  }
+  .slot-canvas { width: 26px; height: 26px; }
+
+  /* Tooltip above hotbar */
+  #item-tooltip {
+    position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+    font-size: 9px; color: #fde68a;
+    text-shadow: 2px 2px 0 #000;
+    pointer-events: none;
+    background: rgba(10, 17, 24, 0.7);
+    padding: 4px 10px; border-radius: 4px;
+  }
+
+  /* Modals (Crafting & World Menu) */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(5, 10, 16, 0.75);
+    display: none; align-items: center; justify-content: center;
+    z-index: 40; pointer-events: auto; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 520px; padding: 18px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 2px solid #334155; padding-bottom: 10px;
+    font-size: 12px; color: #fbbf24;
+  }
+  .recipe-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px; max-height: 310px; overflow-y: auto;
+  }
+  .recipe-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; background: #131e2c; border: 2px solid #334155;
+    cursor: pointer;
+  }
+  .recipe-item:hover { border-color: #fbbf24; background: #1a293d; }
+  .recipe-item.disabled { opacity: 0.45; cursor: not-allowed; }
+  .recipe-info { display: flex; flex-direction: column; gap: 4px; }
+  .recipe-name { font-size: 9px; color: #f8fafc; }
+  .recipe-cost { font-size: 7px; color: #94a3b8; }
+
+  .seed-row { display: flex; gap: 8px; align-items: center; }
+  .pixel-input {
+    flex: 1; background: #0b131d; border: 2px solid #475569;
+    color: #f8fafc; font-family: 'Press Start 2P', monospace;
+    font-size: 10px; padding: 10px; outline: none;
+  }
+  .pixel-input:focus { border-color: #fbbf24; }
+  .help-list {
+    font-family: 'Inter', sans-serif; font-size: 13px; line-height: 1.55;
+    color: #cbd5e1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px;
+  }
+  .help-list b { color: #fbbf24; }
+
+  /* Toast Notification */
+  #toast {
+    position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92); border: 2px solid #fbbf24;
+    padding: 8px 14px; font-size: 9px; color: #fef08a;
+    opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 50;
+  }
+  #toast.show { opacity: 1; }
+
+  @media (max-width: 820px) {
+    .hotbar-slot { width: 34px; height: 34px; }
+    .slot-canvas { width: 20px; height: 20px; }
+    .ctrl-btn { width: 44px; height: 44px; font-size: 8px; }
+    #minimap-wrap { width: 96px; height: 56px; }
+    .hud-center-info { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD Overlay -->
+<div id="hud">
+  <div class="hud-top">
+    <!-- Top-Left Knight Portrait & Stats -->
+    <div class="hud-profile">
+      <canvas id="portrait-canvas" width="32" height="32"></canvas>
+      <div class="stats-col">
+        <div class="hearts-row" id="hearts-container"></div>
+        <div class="stamina-bar-wrap" title="Dash & Stamina">
+          <div id="stamina-fill"></div>
+        </div>
+        <div class="counters-row">
+          <div class="counter-item" title="Gold Coins">
+            <svg width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#f59e0b" stroke="#fef08a" stroke-width="1.5"/><rect x="7" y="5" width="2" height="6" fill="#fef08a"/></svg>
+            <span id="coin-count">25</span>
+          </div>
+          <div class="counter-item" title="Aether Crystals">
+            <svg width="14" height="14" viewBox="0 0 16 16"><polygon points="8,1 14,8 8,15 2,8" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/></svg>
+            <span id="crystal-count">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Center Biome & World Position -->
+    <div class="hud-center-info">
+      <div id="biome-title">OVERGROWN AQUEDUCT</div>
+      <div id="coords-text">X: 0  DEPTH: 0m  |  DAY 1</div>
+    </div>
+
+    <!-- Top-Right Minimap & Action Buttons -->
+    <div class="hud-top-right">
+      <div id="minimap-wrap" title="Explored World Minimap">
+        <canvas id="minimap-canvas" width="136" height="74"></canvas>
+      </div>
+      <button class="pixel-btn top-icon-btn" id="btn-craft" title="Craft Items (C)">
+        ⚒<span>CRAFT</span>
+      </button>
+      <button class="pixel-btn top-icon-btn" id="btn-mode" title="Toggle Click Mode: Mine/Build (B)">
+        ⛏<span>MINE</span>
+      </button>
+      <button class="pixel-btn top-icon-btn" id="btn-menu" title="World Seed & Controls (Esc)">
+        ⚙<span>WORLD</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="item-tooltip">1: Iron Pick-Blade</div>
+
+  <!-- Bottom Controls & 9-Slot Hotbar -->
+  <div class="hud-bottom">
+    <div class="control-pad">
+      <button class="pixel-btn ctrl-btn" id="touch-left">◀</button>
+      <button class="pixel-btn ctrl-btn" id="touch-right">▶</button>
+    </div>
+
+    <div class="pixel-box" id="hotbar"></div>
+
+    <div class="control-pad">
+      <button class="pixel-btn ctrl-btn" id="touch-dash">Dash<span class="sub">K/Shift</span></button>
+      <button class="pixel-btn ctrl-btn highlight" id="touch-act">Act<span class="sub">Click/J</span></button>
+      <button class="pixel-btn ctrl-btn" id="touch-jump">Jump<span class="sub">Space</span></button>
+    </div>
+  </div>
+</div>
+
+<div id="toast">Seed copied to clipboard!</div>
+
+<!-- Crafting Modal -->
+<div class="modal-backdrop" id="craft-modal">
+  <div class="pixel-box modal-card">
+    <div class="modal-header">
+      <span>SANDBOX ARTISAN CRAFTING</span>
+      <button class="pixel-btn" style="padding: 6px 10px; font-size: 9px;" id="close-craft">X</button>
+    </div>
+    <div class="recipe-grid" id="recipe-list"></div>
+  </div>
+</div>
+
+<!-- World Seed & Controls Modal -->
+<div class="modal-backdrop" id="world-modal">
+  <div class="pixel-box modal-card">
+    <div class="modal-header">
+      <span>INFINITE WORLD & CONTROLS</span>
+      <button class="pixel-btn" style="padding: 6px 10px; font-size: 9px;" id="close-world">X</button>
+    </div>
+    <div style="font-size: 8px; color: #94a3b8;">CURRENT WORLD SEED (DETERMINISTIC INFINITE GENERATION)</div>
+    <div class="seed-row">
+      <input type="text" class="pixel-input" id="seed-input" value="AQUEDUCT-7749">
+      <button class="pixel-btn" style="padding: 10px 12px; font-size: 8px;" id="btn-apply-seed">LOAD</button>
+      <button class="pixel-btn" style="padding: 10px 12px; font-size: 8px;" id="btn-random-seed">NEW</button>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="pixel-btn" style="flex:1; padding: 10px; font-size: 8px;" id="btn-copy-seed">COPY SEED</button>
+      <button class="pixel-btn" style="flex:1; padding: 10px; font-size: 8px;" id="btn-respawn">RETURN TO SURFACE</button>
+      <button class="pixel-btn" style="flex:1; padding: 10px; font-size: 8px;" id="btn-time">SKIP TIME</button>
+    </div>
+    <div class="help-list">
+      <div><b>A / D or Arrows:</b> Move Knight</div>
+      <div><b>Space / W:</b> Jump & Wall-Jump</div>
+      <div><b>Shift / K:</b> Crimson Dash</div>
+      <div><b>Left-Click / J:</b> Mine Block / Slash</div>
+      <div><b>Right-Click / E:</b> Place Selected Block</div>
+      <div><b>1-9 / Scroll:</b> Select Hotbar Slot</div>
+      <div><b>C:</b> Open Crafting Menu</div>
+      <div><b>B:</b> Toggle Mobile Mine/Place</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * AetherRealms: Infinite 2D Pixel Sandbox
+ * Procedural Seeded Chunk Engine, Dynamic Lighting, Parallax Ruins, and Open-Ended Building
+ */
+(() => {
+  // ============================================================================
+  // 1. CONSTANTS & TILE DEFINITIONS
+  // ============================================================================
+  const TILE_SIZE = 24;
+  const CHUNK_SIZE = 16;
+  const REACH_DIST = 5.2 * TILE_SIZE;
+  const GRAVITY = 1520;
+  const MAX_FALL_SPEED = 860;
+
+  const TILES = {
+    AIR: 0,
+    GRASS: 1,
+    DIRT: 2,
+    STONE: 3,
+    MOSSY_BRICK: 4,
+    WOOD: 5,
+    LEAVES: 6,
+    PLANKS: 7,
+    TORCH: 8,
+    CRYSTAL_ORE: 9,
+    GOLD_ORE: 10,
+    SAND: 11,
+    SANDSTONE: 12,
+    SNOW_GRASS: 13,
+    ICE: 14,
+    GLASS: 15,
+    LADDER: 16,
+    LAVA: 17,
+    WATER: 18,
+    CRYSTAL_BLOCK: 19,
+    DEEP_SLATE: 20
+  };
+
+  const TILE_META = {
+    [TILES.AIR]:          { name: 'Air', solid: false, hardness: 0, light: 0 },
+    [TILES.GRASS]:        { name: 'Lush Turf', solid: true, hardness: 0.35, light: 0, drop: TILES.DIRT },
+    [TILES.DIRT]:         { name: 'Rich Soil', solid: true, hardness: 0.3, light: 0 },
+    [TILES.STONE]:        { name: 'Ancient Stone', solid: true, hardness: 0.7, light: 0 },
+    [TILES.MOSSY_BRICK]:  { name: 'Mossy Aqueduct Brick', solid: true, hardness: 0.65, light: 0 },
+    [TILES.WOOD]:         { name: 'Ancient Timber', solid: true, hardness: 0.45, light: 0, drop: TILES.PLANKS, dropCount: 2 },
+    [TILES.LEAVES]:       { name: 'Canopy Foliage', solid: false, hardness: 0.15, light: 0, drop: TILES.WOOD, dropChance: 0.25 },
+    [TILES.PLANKS]:       { name: 'Carved Planks', solid: true, hardness: 0.4, light: 0 },
+    [TILES.TORCH]:        { name: 'Wall Torch', solid: false, hardness: 0.1, light: 7.5, color: '#ffae42' },
+    [TILES.CRYSTAL_ORE]:  { name: 'Aether Crystal Vein', solid: true, hardness: 0.9, light: 4.5, color: '#38bdf8', isCrystal: true },
+    [TILES.GOLD_ORE]:     { name: 'Gilded Vein', solid: true, hardness: 0.85, light: 1.5, color: '#fbbf24', isGold: true },
+    [TILES.SAND]:         { name: 'Sunlit Sand', solid: true, hardness: 0.25, light: 0 },
+    [TILES.SANDSTONE]:    { name: 'Carved Sandstone', solid: true, hardness: 0.6, light: 0 },
+    [TILES.SNOW_GRASS]:   { name: 'Frost Turf', solid: true, hardness: 0.35, light: 0, drop: TILES.DIRT },
+    [TILES.ICE]:          { name: 'Glacial Ice', solid: true, hardness: 0.45, light: 1.2, color: '#bae6fd' },
+    [TILES.GLASS]:        { name: 'Crystal Glass', solid: true, hardness: 0.25, light: 0 },
+    [TILES.LADDER]:       { name: 'Timber Ladder', solid: false, climbable: true, hardness: 0.25, light: 0 },
+    [TILES.LAVA]:         { name: 'Magma Pool', solid: false, liquid: true, hazard: true, hardness: 99, light: 6.5, color: '#f97316' },
+    [TILES.WATER]:        { name: 'Aqueduct Water', solid: false, liquid: true, hardness: 99, light: 1.0, color: '#38bdf8' },
+    [TILES.CRYSTAL_BLOCK]:{ name: 'Radiant Aether Block', solid: true, hardness: 0.6, light: 6.5, color: '#38bdf8' },
+    [TILES.DEEP_SLATE]:   { name: 'Abyssal Slate', solid: true, hardness: 1.1, light: 0 }
+  };
+
+  // ============================================================================
+  // 2. SEEDED PRNG & VALUE NOISE (INFINITE DETERMINISTIC WORLD)
+  // ============================================================================
+  function hashString(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  let worldSeedStr = 'AQUEDUCT-7749';
+  let worldSeedNum = hashString(worldSeedStr);
+
+  function hash2D(x, y, salt = 0) {
+    let h = (x * 374761393 + y * 668265263 + (worldSeedNum + salt) * 1442695041) | 0;
+    h = (h ^ (h >>> 13)) * 1274126177;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  }
+
+  function smoothstep(t) { return t * t * (3 - 2 * t); }
+
+  function noise1D(x, salt = 0) {
+    const xi = Math.floor(x);
+    const xf = smoothstep(x - xi);
+    const a = hash2D(xi, 0, salt);
+    const b = hash2D(xi + 1, 0, salt);
+    return a + (b - a) * xf;
+  }
+
+  function noise2D(x, y, salt = 0) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = smoothstep(x - xi), yf = smoothstep(y - yi);
+    const v00 = hash2D(xi, yi, salt);
+    const v10 = hash2D(xi + 1, yi, salt);
+    const v01 = hash2D(xi, yi + 1, salt);
+    const v11 = hash2D(xi + 1, yi + 1, salt);
+    const top = v00 + (v10 - v00) * xf;
+    const bot = v01 + (v11 - v01) * xf;
+    return top + (bot - top) * yf;
+  }
+
+  function fbm1D(x, octaves = 4, salt = 0) {
+    let val = 0, amp = 0.5, freq = 1;
+    for (let i = 0; i < octaves; i++) {
+      val += noise1D(x * freq, salt + i * 31) * amp;
+      freq *= 2.02;
+      amp *= 0.5;
+    }
+    return val;
+  }
+
+  function fbm2D(x, y, octaves = 3, salt = 0) {
+    let val = 0, amp = 0.5, freq = 1;
+    for (let i = 0; i < octaves; i++) {
+      val += noise2D(x * freq, y * freq, salt + i * 57) * amp;
+      freq *= 2.03;
+      amp *= 0.5;
+    }
+    return val;
+  }
+
+  function getBiomeAt(wx) {
+    const b = fbm1D(wx * 0.0085, 3, 900);
+    if (b < 0.36) return 'MESA';
+    if (b > 0.66) return 'FROST';
+    return 'AQUEDUCT';
+  }
+
+  function getSurfaceHeight(wx) {
+    // Base height around y = 12..26
+    const n = fbm1D(wx * 0.025, 4, 101);
+    const ridge = Math.abs(noise1D(wx * 0.012, 202) - 0.5) * 14;
+    return Math.floor(10 + n * 16 + ridge);
+  }
+
+  // ============================================================================
+  // 3. PROCEDURAL PIXEL-ART SPRITE & TILE ATLAS GENERATOR
+  // ============================================================================
+  const tileCanvases = {};
+
+  function createPixelCanvas(w, h, drawFn) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    drawFn(ctx, w, h);
+    return c;
+  }
+
+  function generateTileTextures() {
+    const S = 16; // 16x16 crisp pixel art scaled to TILE_SIZE (24x24)
+
+    // Helper for noisy pixel blocks
+    const fillNoise = (ctx, palette, seedOffset = 0) => {
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const idx = Math.floor(hash2D(x, y, seedOffset) * palette.length);
+          ctx.fillStyle = palette[idx];
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    };
+
+    // 1. GRASS (Lush mossy overhang matching reference image)
+    tileCanvases[TILES.GRASS] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#3b2417', '#4a2e1d', '#2d1a10', '#583823'], 11);
+      // Lush moss & grass cap
+      ctx.fillStyle = '#2d6a32'; ctx.fillRect(0, 0, S, 4);
+      ctx.fillStyle = '#489c3e'; ctx.fillRect(0, 0, S, 2);
+      ctx.fillStyle = '#74c655';
+      for (let x = 0; x < S; x += 2) ctx.fillRect(x, 0, 1, 2);
+      // Hanging vine tufts
+      for (let x = 0; x < S; x++) {
+        const drop = Math.floor(hash2D(x, 2, 19) * 5);
+        ctx.fillStyle = drop > 2 ? '#235327' : '#387d38';
+        ctx.fillRect(x, 3, 1, drop);
+      }
+    });
+
+    // 2. DIRT
+    tileCanvases[TILES.DIRT] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#3b2417', '#4a2e1d', '#2d1a10', '#563622'], 22);
+      ctx.fillStyle = '#24140c';
+      ctx.fillRect(3, 5, 2, 2); ctx.fillRect(11, 11, 2, 1);
+    });
+
+    // 3. STONE
+    tileCanvases[TILES.STONE] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#334155', '#475569', '#1e293b', '#52637a'], 33);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 7, 10, 1); ctx.fillRect(6, 14, 10, 1);
+    });
+
+    // 4. MOSSY_BRICK (Dark stone masonry with vibrant moss seams from screenshot)
+    tileCanvases[TILES.MOSSY_BRICK] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#1e242b', '#28303a', '#161b21', '#323c47'], 44);
+      // Mortar lines
+      ctx.fillStyle = '#0c1015';
+      ctx.fillRect(0, 0, S, 1); ctx.fillRect(0, 8, S, 1);
+      ctx.fillRect(7, 0, 1, 8); ctx.fillRect(15, 8, 1, 8);
+      // Highlight bevel
+      ctx.fillStyle = '#3f4b59';
+      ctx.fillRect(1, 1, 6, 1); ctx.fillRect(8, 9, 7, 1);
+      // Lush moss patches
+      ctx.fillStyle = '#388e3c';
+      ctx.fillRect(1, 0, 5, 2); ctx.fillRect(9, 8, 5, 2);
+      ctx.fillStyle = '#66bb6a';
+      ctx.fillRect(2, 0, 3, 1); ctx.fillRect(10, 8, 2, 1);
+    });
+
+    // 5. WOOD
+    tileCanvases[TILES.WOOD] = createPixelCanvas(S, S, (ctx) => {
+      for (let x = 0; x < S; x++) {
+        ctx.fillStyle = x % 3 === 0 ? '#3e2415' : (x % 2 === 0 ? '#5c3822' : '#4d2e1b');
+        ctx.fillRect(x, 0, 1, S);
+      }
+      ctx.fillStyle = '#2d6a32';
+      ctx.fillRect(0, 2, 2, 5); ctx.fillRect(14, 8, 2, 4);
+    });
+
+    // 6. LEAVES
+    tileCanvases[TILES.LEAVES] = createPixelCanvas(S, S, (ctx) => {
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const r = hash2D(x, y, 66);
+          if (r < 0.2) continue;
+          ctx.fillStyle = r < 0.45 ? '#1b4322' : (r < 0.78 ? '#2d6a32' : '#4ca644');
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    });
+
+    // 7. PLANKS
+    tileCanvases[TILES.PLANKS] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#7c4d2b', '#8f5932', '#6b4022'], 77);
+      ctx.fillStyle = '#472914';
+      ctx.fillRect(0, 3, S, 1); ctx.fillRect(0, 7, S, 1);
+      ctx.fillRect(0, 11, S, 1); ctx.fillRect(0, 15, S, 1);
+    });
+
+    // 8. TORCH
+    tileCanvases[TILES.TORCH] = createPixelCanvas(S, S, (ctx) => {
+      ctx.fillStyle = '#5c3822'; ctx.fillRect(7, 6, 2, 9);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(6, 5, 4, 2);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(6, 2, 4, 3);
+      ctx.fillStyle = '#fde047'; ctx.fillRect(7, 1, 2, 3);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(7, 2, 1, 1);
+    });
+
+    // 9. CRYSTAL_ORE
+    tileCanvases[TILES.CRYSTAL_ORE] = createPixelCanvas(S, S, (ctx) => {
+      ctx.drawImage(tileCanvases[TILES.STONE], 0, 0);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(3, 4, 3, 5); ctx.fillRect(10, 8, 3, 5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(4, 3, 2, 4); ctx.fillRect(10, 7, 2, 4);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(4, 3, 1, 2); ctx.fillRect(10, 7, 1, 2);
+    });
+
+    // 10. GOLD_ORE
+    tileCanvases[TILES.GOLD_ORE] = createPixelCanvas(S, S, (ctx) => {
+      ctx.drawImage(tileCanvases[TILES.STONE], 0, 0);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(3, 3, 4, 3); ctx.fillRect(9, 10, 4, 3);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(4, 3, 2, 2); ctx.fillRect(10, 10, 2, 2);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(4, 3, 1, 1);
+    });
+
+    // 11. SAND
+    tileCanvases[TILES.SAND] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#d97706', '#eab308', '#ca8a04', '#facc15'], 111);
+    });
+
+    // 12. SANDSTONE
+    tileCanvases[TILES.SANDSTONE] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#b45309', '#c2610c', '#9a3412'], 122);
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillRect(0, 5, S, 1); ctx.fillRect(0, 12, S, 1);
+    });
+
+    // 13. SNOW_GRASS
+    tileCanvases[TILES.SNOW_GRASS] = createPixelCanvas(S, S, (ctx) => {
+      ctx.drawImage(tileCanvases[TILES.DIRT], 0, 0);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(0, 0, S, 4);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, S, 2);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(2, 4, 3, 1); ctx.fillRect(10, 4, 4, 1);
+    });
+
+    // 14. ICE
+    tileCanvases[TILES.ICE] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#38bdf8', '#7dd3fc', '#0ea5e9'], 144);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(2, 2, 5, 1); ctx.fillRect(3, 3, 3, 1);
+      ctx.fillRect(9, 10, 4, 1);
+    });
+
+    // 15. GLASS
+    tileCanvases[TILES.GLASS] = createPixelCanvas(S, S, (ctx) => {
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
+      ctx.fillRect(0, 0, S, S);
+      ctx.strokeStyle = '#bae6fd';
+      ctx.strokeRect(0.5, 0.5, S - 1, S - 1);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(3, 3, 3, 1); ctx.fillRect(2, 4, 1, 2);
+    });
+
+    // 16. LADDER
+    tileCanvases[TILES.LADDER] = createPixelCanvas(S, S, (ctx) => {
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(2, 0, 2, S); ctx.fillRect(12, 0, 2, S);
+      ctx.fillStyle = '#b45309';
+      for (let y = 2; y < S; y += 4) ctx.fillRect(2, y, 12, 2);
+    });
+
+    // 17. LAVA
+    tileCanvases[TILES.LAVA] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#dc2626', '#ea580c', '#f97316', '#facc15'], 177);
+    });
+
+    // 18. WATER
+    tileCanvases[TILES.WATER] = createPixelCanvas(S, S, (ctx) => {
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.65)';
+      ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.75)';
+      ctx.fillRect(2, 2, 5, 1); ctx.fillRect(9, 8, 5, 1);
+    });
+
+    // 19. CRYSTAL_BLOCK
+    tileCanvases[TILES.CRYSTAL_BLOCK] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#0284c7', '#0ea5e9', '#38bdf8', '#7dd3fc'], 199);
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.strokeRect(0.5, 0.5, S - 1, S - 1);
+    });
+
+    // 20. DEEP_SLATE
+    tileCanvases[TILES.DEEP_SLATE] = createPixelCanvas(S, S, (ctx) => {
+      fillNoise(ctx, ['#0f172a', '#1e293b', '#090d16', '#263345'], 205);
+    });
+  }
+
+  // Draw the Red-Scarf Knight Portrait in Top-Left HUD
+  function drawKnightPortrait() {
+    const c = document.getElementById('portrait-canvas');
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 32, 32);
+    // Dark background vignette
+    ctx.fillStyle = '#131d29';
+    ctx.fillRect(0, 0, 32, 32);
+    // Flowing Crimson Scarf
+    ctx.fillStyle = '#991b1b'; ctx.fillRect(5, 18, 22, 11);
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(6, 17, 19, 8);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(8, 18, 12, 3);
+    // Steel Helmet
+    ctx.fillStyle = '#475569'; ctx.fillRect(9, 4, 14, 14);
+    ctx.fillStyle = '#94a3b8'; ctx.fillRect(10, 4, 11, 12);
+    ctx.fillStyle = '#e2e8f0'; ctx.fillRect(12, 5, 5, 4);
+    // Visor Slit & Plume
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(12, 10, 10, 2);
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(16, 10, 3, 2);
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(11, 2, 6, 2);
+  }
+
+  // ============================================================================
+  // 4. INFINITE CHUNK STORAGE & PROCEDURAL WORLD GENERATOR
+  // ============================================================================
+  const chunks = new Map();
+  const exploredChunks = new Set();
+
+  function chunkKey(cx, cy) { return `${cx},${cy}`; }
+
+  function generateChunk(cx, cy) {
+    const data = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
+    const bgData = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE); // Background ruin walls
+
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+      const wx = cx * CHUNK_SIZE + lx;
+      const surfY = getSurfaceHeight(wx);
+      const biome = getBiomeAt(wx);
+
+      // Check for Ancient Ruin Aqueduct Pillars / Arches on surface
+      const ruinCell = Math.floor(wx / 14);
+      const hasRuin = hash2D(ruinCell, 5, 808) > 0.58 && biome === 'AQUEDUCT';
+      const localRuinX = ((wx % 14) + 14) % 14;
+      const ruinBaseY = getSurfaceHeight(ruinCell * 14 + 7);
+
+      for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+        const wy = cy * CHUNK_SIZE + ly;
+        const idx = ly * CHUNK_SIZE + lx;
+
+        // Background mossy ruin arches
+        if (hasRuin && wy >= ruinBaseY - 8 && wy < ruinBaseY) {
+          const dy = ruinBaseY - wy;
+          if (localRuinX === 2 || localRuinX === 11 || dy >= 7 || (dy === 6 && (localRuinX === 3 || localRuinX === 10))) {
+            bgData[idx] = TILES.MOSSY_BRICK;
+          }
+        }
+
+        if (wy < surfY) {
+          // Above ground: Ruin stone platforms & waterfalls
+          if (hasRuin && wy === ruinBaseY - 7 && localRuinX >= 2 && localRuinX <= 11) {
+            data[idx] = TILES.MOSSY_BRICK;
+          } else if (hasRuin && (localRuinX === 2 || localRuinX === 11) && wy >= ruinBaseY - 6 && wy < ruinBaseY) {
+            data[idx] = TILES.MOSSY_BRICK;
+          } else {
+            data[idx] = TILES.AIR;
+          }
+        } else if (wy === surfY) {
+          if (biome === 'MESA') data[idx] = TILES.SAND;
+          else if (biome === 'FROST') data[idx] = TILES.SNOW_GRASS;
+          else data[idx] = hasRuin ? TILES.MOSSY_BRICK : TILES.GRASS;
+        } else if (wy < surfY + 5) {
+          if (biome === 'MESA') data[idx] = TILES.SANDSTONE;
+          else data[idx] = hasRuin ? TILES.MOSSY_BRICK : TILES.DIRT;
+        } else {
+          // Underground Caves & Ores
+          const caveNoise = fbm2D(wx * 0.065, wy * 0.065, 3, 404);
+          const tunnelNoise = Math.abs(noise2D(wx * 0.04, wy * 0.05, 505) - 0.5);
+          const isCave = (caveNoise > 0.63 && wy > surfY + 7) || (tunnelNoise < 0.045 && wy > surfY + 12);
+
+          if (isCave) {
+            if (wy > 68 && caveNoise > 0.72) data[idx] = TILES.LAVA;
+            else data[idx] = TILES.AIR;
+            bgData[idx] = wy > 55 ? TILES.DEEP_SLATE : TILES.STONE;
+          } else {
+            const oreRoll = hash2D(wx, wy, 707);
+            if (wy > 32 && oreRoll > 0.968) {
+              data[idx] = TILES.CRYSTAL_ORE;
+            } else if (wy > 18 && oreRoll > 0.945 && oreRoll <= 0.968) {
+              data[idx] = TILES.GOLD_ORE;
+            } else if (wy > 55) {
+              data[idx] = TILES.DEEP_SLATE;
+            } else {
+              data[idx] = (biome === 'MESA' && wy < surfY + 18) ? TILES.SANDSTONE : TILES.STONE;
+            }
+          }
+        }
+      }
+    }
+
+    const chunk = { cx, cy, data, bgData };
+    chunks.set(chunkKey(cx, cy), chunk);
+    exploredChunks.add(chunkKey(cx, cy));
+
+    // Decorate surface trees & spawn entities when surface chunk loads
+    decorateChunk(chunk);
+    return chunk;
+  }
+
+  function decorateChunk(chunk) {
+    for (let lx = 2; lx < CHUNK_SIZE - 2; lx++) {
+      const wx = chunk.cx * CHUNK_SIZE + lx;
+      const surfY = getSurfaceHeight(wx);
+      const cy = Math.floor(surfY / CHUNK_SIZE);
+      if (cy !== chunk.cy) continue;
+
+      const biome = getBiomeAt(wx);
+      const topTile = getTile(wx, surfY);
+      const treeChance = hash2D(wx, surfY, 999);
+
+      if ((topTile === TILES.GRASS || topTile === TILES.SNOW_GRASS) && treeChance > 0.84 && Math.abs(wx) > 4) {
+        const h = 4 + Math.floor(hash2D(wx, 1, 321) * 4);
+        for (let ty = 1; ty <= h; ty++) {
+          if (getTile(wx, surfY - ty) === TILES.AIR) setTile(wx, surfY - ty, TILES.WOOD, false);
+        }
+        for (let dx = -2; dx <= 2; dx++) {
+          for (let dy = -2; dy <= 1; dy++) {
+            if (Math.abs(dx) + Math.abs(dy) <= 3 && getTile(wx + dx, surfY - h + dy) === TILES.AIR) {
+              setTile(wx + dx, surfY - h + dy, biome === 'FROST' ? TILES.ICE : TILES.LEAVES, false);
+            }
+          }
+        }
+      } else if (topTile === TILES.MOSSY_BRICK && treeChance > 0.91 && getTile(wx, surfY - 1) === TILES.AIR) {
+        setTile(wx, surfY - 1, TILES.TORCH, false);
+      }
+
+      // Spawn collectible coins, crystals, or roaming goblins
+      const spawnRoll = hash2D(wx, surfY, 1234);
+      if (Math.abs(wx) > 6 && getTile(wx, surfY - 1) === TILES.AIR) {
+        if (spawnRoll > 0.94 && entities.length < 36) {
+          entities.push(createGoblin(wx * TILE_SIZE, (surfY - 2) * TILE_SIZE));
+        } else if (spawnRoll > 0.87 && pickups.length < 60) {
+          pickups.push({
+            x: wx * TILE_SIZE + 12,
+            y: (surfY - 1) * TILE_SIZE + 8,
+            vx: 0, vy: 0,
+            type: spawnRoll > 0.915 ? 'CRYSTAL' : 'COIN',
+            bob: Math.random() * 6.28
+          });
+        }
+      }
+    }
+  }
+
+  function getChunk(cx, cy) {
+    const key = chunkKey(cx, cy);
+    let c = chunks.get(key);
+    if (!c) c = generateChunk(cx, cy);
+    return c;
+  }
+
+  function getTile(wx, wy) {
+    const cx = Math.floor(wx / CHUNK_SIZE);
+    const cy = Math.floor(wy / CHUNK_SIZE);
+    const lx = ((wx % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+    const ly = ((wy % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+    return getChunk(cx, cy).data[ly * CHUNK_SIZE + lx];
+  }
+
+  function getBgTile(wx, wy) {
+    const cx = Math.floor(wx / CHUNK_SIZE);
+    const cy = Math.floor(wy / CHUNK_SIZE);
+    const lx = ((wx % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+    const ly = ((wy % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+    return getChunk(cx, cy).bgData[ly * CHUNK_SIZE + lx];
+  }
+
+  function setTile(wx, wy, tileId, emitParticles = true) {
+    const cx = Math.floor(wx / CHUNK_SIZE);
+    const cy = Math.floor(wy / CHUNK_SIZE);
+    const lx = ((wx % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+    const ly = ((wy % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+    const chunk = getChunk(cx, cy);
+    chunk.data[ly * CHUNK_SIZE + lx] = tileId;
+    if (emitParticles) {
+      spawnBlockParticles(wx * TILE_SIZE + TILE_SIZE / 2, wy * TILE_SIZE + TILE_SIZE / 2, tileId);
+    }
+  }
+
+  // ============================================================================
+  // 5. INVENTORY, HOTBAR & CRAFTING SYSTEM
+  // ============================================================================
+  const hotbar = [
+    { id: 'TOOL_PICK', name: 'Iron Pick-Blade', count: 1, isTool: true },
+    { id: TILES.MOSSY_BRICK, name: 'Mossy Aqueduct Brick', count: 32 },
+    { id: TILES.DIRT, name: 'Rich Soil', count: 40 },
+    { id: TILES.PLANKS, name: 'Carved Planks', count: 24 },
+    { id: TILES.TORCH, name: 'Wall Torch (Light)', count: 16 },
+    { id: TILES.LADDER, name: 'Timber Ladder', count: 16 },
+    { id: TILES.GLASS, name: 'Crystal Glass', count: 12 },
+    { id: TILES.STONE, name: 'Ancient Stone', count: 24 },
+    { id: TILES.CRYSTAL_BLOCK, name: 'Radiant Aether Block', count: 6 }
+  ];
+
+  let selectedSlot = 0;
+  let coins = 25;
+  let crystals = 0;
+  let clickMode = 'MINE'; // 'MINE' or 'BUILD' for touch/single-button convenience
+
+  const RECIPES = [
+    { name: '4x Wall Torch', outId: TILES.TORCH, outCount: 4, cost: [{ id: TILES.PLANKS, count: 1 }] },
+    { name: '4x Mossy Brick', outId: TILES.MOSSY_BRICK, outCount: 4, cost: [{ id: TILES.STONE, count: 2 }, { id: TILES.DIRT, count: 1 }] },
+    { name: '4x Carved Planks', outId: TILES.PLANKS, outCount: 4, cost: [{ id: TILES.WOOD, count: 1 }] },
+    { name: '4x Timber Ladder', outId: TILES.LADDER, outCount: 4, cost: [{ id: TILES.PLANKS, count: 2 }] },
+    { name: '4x Crystal Glass', outId: TILES.GLASS, outCount: 4, cost: [{ id: TILES.SAND, count: 2 }] },
+    { name: '2x Radiant Aether Block', outId: TILES.CRYSTAL_BLOCK, outCount: 2, cost: [{ crystal: 1 }, { id: TILES.STONE, count: 2 }] },
+    { name: 'Full Heart Elixir', heal: true, cost: [{ coin: 15 }] }
+  ];
+
+  function addItemToInventory(tileId, count = 1) {
+    // Check existing slot
+    for (let slot of hotbar) {
+      if (!slot.isTool && slot.id === tileId) {
+        slot.count += count;
+        updateHotbarUI();
+        return true;
+      }
+    }
+    // Check empty slot
+    for (let i = 1; i < hotbar.length; i++) {
+      if (!hotbar[i] || hotbar[i].count <= 0) {
+        hotbar[i] = { id: tileId, name: TILE_META[tileId]?.name || 'Block', count };
+        updateHotbarUI();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function getItemCount(tileId) {
+    let total = 0;
+    for (let s of hotbar) if (!s.isTool && s.id === tileId) total += s.count;
+    return total;
+  }
+
+  function consumeItem(tileId, count) {
+    for (let i = 0; i < hotbar.length; i++) {
+      const s = hotbar[i];
+      if (!s.isTool && s.id === tileId && s.count > 0) {
+        const take = Math.min(s.count, count);
+        s.count -= take;
+        count -= take;
+        if (count <= 0) break;
+      }
+    }
+    updateHotbarUI();
+  }
+
+  // ============================================================================
+  // 6. PLAYER, ENTITIES, PARTICLES & COMBAT
+  // ============================================================================
+  const player = {
+    x: 0, y: 0,
+    w: 16, h: 30,
+    vx: 0, vy: 0,
+    facing: 1,
+    onGround: false,
+    onLadder: false,
+    hp: 5, maxHp: 5,
+    stamina: 100, maxStamina: 100,
+    dashTimer: 0,
+    dashCooldown: 0,
+    invulnTimer: 0,
+    attackTimer: 0,
+    animTime: 0,
+    afterimages: []
+  };
+
+  let entities = [];
+  let pickups = [];
+  let particles = [];
+  let miningState = { wx: null, wy: null, progress: 0 };
+
+  function createGoblin(x, y) {
+    return {
+      type: 'GOBLIN',
+      x, y, w: 16, h: 24,
+      vx: 0, vy: 0,
+      facing: -1,
+      hp: 3,
+      aiTimer: Math.random() * 2,
+      hurtTimer: 0
+    };
+  }
+
+  function spawnBlockParticles(x, y, tileId) {
+    const colors = {
+      [TILES.GRASS]: ['#489c3e', '#2d6a32', '#4a2e1d'],
+      [TILES.MOSSY_BRICK]: ['#28303a', '#388e3c', '#66bb6a'],
+      [TILES.CRYSTAL_ORE]: ['#38bdf8', '#e0f2fe', '#0284c7'],
+      [TILES.GOLD_ORE]: ['#fbbf24', '#fef08a', '#d97706'],
+      [TILES.LAVA]: ['#f97316', '#fde047']
+    };
+    const pal = colors[tileId] || ['#94a3b8', '#64748b', '#cbd5e1'];
+    for (let i = 0; i < 9; i++) {
+      particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 180,
+        vy: -Math.random() * 170 - 30,
+        size: 2 + Math.random() * 3,
+        color: pal[i % pal.length],
+        life: 0.4 + Math.random() * 0.35
+      });
+    }
+  }
+
+  function respawnPlayerOnSurface() {
+    const wx = Math.floor(player.x / TILE_SIZE);
+    const surfY = getSurfaceHeight(wx);
+    player.x = wx * TILE_SIZE + 4;
+    player.y = (surfY - 3) * TILE_SIZE;
+    player.vx = 0; player.vy = 0;
+    player.hp = player.maxHp;
+    updateHeartsUI();
+  }
+
+  // ============================================================================
+  // 7. INPUT HANDLING (KEYBOARD, MOUSE & TOUCH)
+  // ============================================================================
+  const keys = {};
+  const mouse = { x: 0, y: 0, worldX: 0, worldY: 0, leftDown: false, rightDown: false };
+
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement.tagName === 'INPUT') return;
+    keys[e.code] = true;
+
+    if (e.code >= 'Digit1' && e.code <= 'Digit9') {
+      selectHotbarSlot(parseInt(e.code.replace('Digit', ''), 10) - 1);
+    }
+    if (e.code === 'KeyK' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDash();
+    if (e.code === 'KeyJ') triggerAttackOrMine();
+    if (e.code === 'KeyC') toggleModal('craft-modal');
+    if (e.code === 'Escape') toggleModal('world-modal');
+    if (e.code === 'KeyB') toggleClickMode();
+  });
+
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  window.addEventListener('wheel', (e) => {
+    if (document.querySelector('.modal-backdrop.open')) return;
+    const dir = e.deltaY > 0 ? 1 : -1;
+    selectHotbarSlot((selectedSlot + dir + 9) % 9);
+  });
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+      mouse.leftDown = true;
+      if (clickMode === 'BUILD') tryPlaceBlockAtCursor();
+      else triggerAttackOrMine();
+    } else if (e.button === 2) {
+      mouse.rightDown = true;
+      tryPlaceBlockAtCursor();
+    }
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) mouse.leftDown = false;
+    if (e.button === 2) mouse.rightDown = false;
+    miningState.progress = 0;
+  });
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Touch & HUD Button Bindings
+  const bindHoldButton = (id, keyCode) => {
+    const el = document.getElementById(id);
+    const down = (e) => { e.preventDefault(); keys[keyCode] = true; el.classList.add('active'); };
+    const up = (e) => { e.preventDefault(); keys[keyCode] = false; el.classList.remove('active'); };
+    el.addEventListener('mousedown', down); el.addEventListener('touchstart', down, { passive: false });
+    el.addEventListener('mouseup', up); el.addEventListener('mouseleave', up);
+    el.addEventListener('touchend', up); el.addEventListener('touchcancel', up);
+  };
+  bindHoldButton('touch-left', 'ArrowLeft');
+  bindHoldButton('touch-right', 'ArrowRight');
+  bindHoldButton('touch-jump', 'Space');
+
+  document.getElementById('touch-dash').addEventListener('click', triggerDash);
+  document.getElementById('touch-act').addEventListener('click', () => {
+    if (clickMode === 'BUILD') tryPlaceBlockAtCursor();
+    else triggerAttackOrMine();
+  });
+
+  // ============================================================================
+  // 8. ACTIONS: DASH, SWORD SLASH, MINING & BUILDING
+  // ============================================================================
+  function triggerDash() {
+    if (player.dashCooldown <= 0 && player.stamina >= 28) {
+      player.stamina -= 28;
+      player.dashTimer = 0.16;
+      player.dashCooldown = 0.45;
+      player.vx = player.facing * 540;
+      player.vy = -40;
+      for (let i = 0; i < 8; i++) {
+        particles.push({
+          x: player.x + 8, y: player.y + 14,
+          vx: -player.facing * (40 + Math.random() * 80),
+          vy: (Math.random() - 0.5) * 60,
+          size: 3, color: '#ef4444', life: 0.28
+        });
+      }
+    }
+  }
+
+  function triggerAttackOrMine() {
+    player.attackTimer = 0.22;
+    // Check melee slash against goblins in front of knight
+    const slashX = player.x + (player.facing > 0 ? player.w : -34);
+    const slashY = player.y - 4;
+    const slashW = 36, slashH = 34;
+
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const ent = entities[i];
+      if (ent.x < slashX + slashW && ent.x + ent.w > slashX &&
+          ent.y < slashY + slashH && ent.y + ent.h > slashY) {
+        ent.hp -= 1;
+        ent.hurtTimer = 0.2;
+        ent.vx = player.facing * 240;
+        ent.vy = -180;
+        spawnBlockParticles(ent.x + 8, ent.y + 12, TILES.GRASS);
+        if (ent.hp <= 0) {
+          pickups.push({ x: ent.x + 8, y: ent.y + 8, vx: (Math.random() - 0.5) * 90, vy: -160, type: 'COIN', bob: 0 });
+          if (Math.random() > 0.65) {
+            pickups.push({ x: ent.x + 8, y: ent.y + 8, vx: (Math.random() - 0.5) * 90, vy: -180, type: 'CRYSTAL', bob: 1 });
+          }
+          entities.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  function tryPlaceBlockAtCursor() {
+    const slot = hotbar[selectedSlot];
+    if (!slot || slot.isTool || slot.count <= 0) return;
+
+    const wx = Math.floor(mouse.worldX / TILE_SIZE);
+    const wy = Math.floor(mouse.worldY / TILE_SIZE);
+    const pCenterX = player.x + player.w / 2;
+    const pCenterY = player.y + player.h / 2;
+    const dist = Math.hypot((wx + 0.5) * TILE_SIZE - pCenterX, (wy + 0.5) * TILE_SIZE - pCenterY);
+
+    if (dist > REACH_DIST) return;
+    const existing = getTile(wx, wy);
+    if (existing !== TILES.AIR && existing !== TILES.WATER) return;
+
+    // Prevent trapping player inside solid blocks
+    if (TILE_META[slot.id]?.solid) {
+      const bx = wx * TILE_SIZE, by = wy * TILE_SIZE;
+      if (player.x + player.w > bx + 2 && player.x < bx + TILE_SIZE - 2 &&
+          player.y + player.h > by + 2 && player.y < by + TILE_SIZE - 2) {
+        return;
+      }
+    }
+
+    setTile(wx, wy, slot.id, true);
+    slot.count--;
+    updateHotbarUI();
+  }
+
+  // ============================================================================
+  // 9. PHYSICS & COLLISION RESOLUTION
+  // ============================================================================
+  function isTileSolid(wx, wy) {
+    const t = getTile(wx, wy);
+    return !!TILE_META[t]?.solid;
+  }
+
+  function moveAndCollide(obj, dt) {
+    // Horizontal movement
+    obj.x += obj.vx * dt;
+    const left = Math.floor(obj.x / TILE_SIZE);
+    const right = Math.floor((obj.x + obj.w - 0.01) / TILE_SIZE);
+    const top = Math.floor(obj.y / TILE_SIZE);
+    const bottom = Math.floor((obj.y + obj.h - 0.01) / TILE_SIZE);
+
+    for (let ty = top; ty <= bottom; ty++) {
+      for (let tx = left; tx <= right; tx++) {
+        if (isTileSolid(tx, ty)) {
+          if (obj.vx > 0) obj.x = tx * TILE_SIZE - obj.w;
+          else if (obj.vx < 0) obj.x = (tx + 1) * TILE_SIZE;
+          obj.vx = 0;
+        }
+      }
+    }
+
+    // Vertical movement
+    obj.onGround = false;
+    obj.y += obj.vy * dt;
+    const left2 = Math.floor(obj.x / TILE_SIZE);
+    const right2 = Math.floor((obj.x + obj.w - 0.01) / TILE_SIZE);
+    const top2 = Math.floor(obj.y / TILE_SIZE);
+    const bottom2 = Math.floor((obj.y + obj.h - 0.01) / TILE_SIZE);
+
+    for (let ty = top2; ty <= bottom2; ty++) {
+      for (let tx = left2; tx <= right2; tx++) {
+        if (isTileSolid(tx, ty)) {
+          if (obj.vy > 0) {
+            obj.y = ty * TILE_SIZE - obj.h;
+            obj.onGround = true;
+          } else if (obj.vy < 0) {
+            obj.y = (ty + 1) * TILE_SIZE;
+          }
+          obj.vy = 0;
+        }
+      }
+    }
+  }
+
+  // ============================================================================
+  // 10. GAME SIMULATION UPDATE LOOP
+  // ============================================================================
+  let worldTime = 0.25; // 0..1 cycle (0.25 = bright morning, 0.75 = midnight)
+  let dayCount = 1;
+  const camera = { x: 0, y: 0 };
+
+  function update(dt) {
+    // Advance Day/Night cycle (1 full day = 4 minutes)
+    worldTime += dt / 240;
+    if (worldTime >= 1) { worldTime -= 1; dayCount++; }
+
+    // Timers
+    if (player.dashTimer > 0) player.dashTimer -= dt;
+    if (player.dashCooldown > 0) player.dashCooldown -= dt;
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    if (player.attackTimer > 0) player.attackTimer -= dt;
+    player.stamina = Math.min(player.maxStamina, player.stamina + 24 * dt);
+
+    // Check ladder & liquid overlap
+    const pTileX = Math.floor((player.x + player.w / 2) / TILE_SIZE);
+    const pTileY = Math.floor((player.y + player.h / 2) / TILE_SIZE);
+    const centerTile = getTile(pTileX, pTileY);
+    player.onLadder = !!TILE_META[centerTile]?.climbable;
+    const inWater = centerTile === TILES.WATER;
+
+    // Hazard damage (Lava)
+    if (centerTile === TILES.LAVA && player.invulnTimer <= 0) {
+      damagePlayer(1);
+      player.vy = -380;
+    }
+
+    // Horizontal Controls
+    const moveLeft = keys['KeyA'] || keys['ArrowLeft'];
+    const moveRight = keys['KeyD'] || keys['ArrowRight'];
+    const jumpPressed = keys['Space'] || keys['KeyW'] || keys['ArrowUp'];
+    const downPressed = keys['KeyS'] || keys['ArrowDown'];
+
+    if (player.dashTimer <= 0) {
+      const speed = inWater ? 140 : 215;
+      if (moveLeft && !moveRight) {
+        player.vx = -speed;
+        player.facing = -1;
+        player.animTime += dt * 10;
+      } else if (moveRight && !moveLeft) {
+        player.vx = speed;
+        player.facing = 1;
+        player.animTime += dt * 10;
+      } else {
+        player.vx *= 0.72;
+        if (Math.abs(player.vx) < 4) player.vx = 0;
+        player.animTime = 0;
+      }
+
+      // Gravity & Jumping
+      if (player.onLadder) {
+        player.vy = jumpPressed ? -170 : (downPressed ? 170 : 0);
+      } else {
+        const gravScale = inWater ? 0.35 : 1.0;
+        player.vy = Math.min(MAX_FALL_SPEED, player.vy + GRAVITY * gravScale * dt);
+        if (jumpPressed && (player.onGround || inWater)) {
+          player.vy = inWater ? -240 : -475;
+          player.onGround = false;
+        }
+      }
+    } else {
+      // Dash afterimage trail
+      player.afterimages.push({ x: player.x, y: player.y, facing: player.facing, alpha: 0.65 });
+    }
+
+    moveAndCollide(player, dt);
+
+    // Update afterimages
+    for (let i = player.afterimages.length - 1; i >= 0; i--) {
+      player.afterimages[i].alpha -= dt * 3.5;
+      if (player.afterimages[i].alpha <= 0) player.afterimages.splice(i, 1);
+    }
+
+    // Smooth camera follow
+    const targetCamX = player.x + player.w / 2 - canvas.width / 2;
+    const targetCamY = player.y + player.h / 2 - canvas.height / 2;
+    camera.x += (targetCamX - camera.x) * Math.min(1, dt * 9);
+    camera.y += (targetCamY - camera.y) * Math.min(1, dt * 9);
+
+    mouse.worldX = mouse.x + camera.x;
+    mouse.worldY = mouse.y + camera.y;
+
+    // Continuous Mining when holding Left-Click (or Touch Act in MINE mode)
+    if (mouse.leftDown && clickMode === 'MINE') {
+      const wx = Math.floor(mouse.worldX / TILE_SIZE);
+      const wy = Math.floor(mouse.worldY / TILE_SIZE);
+      const dist = Math.hypot((wx + 0.5) * TILE_SIZE - (player.x + player.w / 2), (wy + 0.5) * TILE_SIZE - (player.y + player.h / 2));
+      const tile = getTile(wx, wy);
+
+      if (dist <= REACH_DIST && tile !== TILES.AIR && !TILE_META[tile]?.liquid) {
+        if (miningState.wx !== wx || miningState.wy !== wy) {
+          miningState.wx = wx; miningState.wy = wy; miningState.progress = 0;
+        }
+        const hardness = TILE_META[tile]?.hardness || 0.5;
+        miningState.progress += dt / hardness;
+
+        if (miningState.progress >= 1) {
+          const meta = TILE_META[tile];
+          setTile(wx, wy, TILES.AIR, true);
+          if (meta.isCrystal) {
+            pickups.push({ x: wx * TILE_SIZE + 12, y: wy * TILE_SIZE + 12, vx: (Math.random() - 0.5) * 80, vy: -140, type: 'CRYSTAL', bob: 0 });
+          } else if (meta.isGold) {
+            for (let g = 0; g < 3; g++) {
+              pickups.push({ x: wx * TILE_SIZE + 12, y: wy * TILE_SIZE + 12, vx: (Math.random() - 0.5) * 110, vy: -150, type: 'COIN', bob: g });
+            }
+          } else {
+            const dropTile = meta.drop !== undefined ? meta.drop : tile;
+            const chance = meta.dropChance !== undefined ? meta.dropChance : 1;
+            if (Math.random() <= chance) {
+              addItemToInventory(dropTile, meta.dropCount || 1);
+            }
+          }
+          miningState.progress = 0;
+        }
+      } else {
+        miningState.progress = 0;
+      }
+    } else if (mouse.rightDown) {
+      tryPlaceBlockAtCursor();
+    }
+
+    // Update Entities (Goblins)
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const ent = entities[i];
+      if (Math.abs(ent.x - player.x) > 1400) {
+        entities.splice(i, 1);
+        continue;
+      }
+      if (ent.hurtTimer > 0) ent.hurtTimer -= dt;
+      ent.aiTimer -= dt;
+
+      const dx = player.x - ent.x;
+      const dist = Math.abs(dx);
+      if (dist < 240 && Math.abs(player.y - ent.y) < 120) {
+        ent.facing = dx > 0 ? 1 : -1;
+        ent.vx = ent.facing * 95;
+        if (ent.onGround && isTileSolid(Math.floor((ent.x + ent.w / 2 + ent.facing * 14) / TILE_SIZE), Math.floor((ent.y + ent.h - 4) / TILE_SIZE))) {
+          ent.vy = -340;
+        }
+      } else {
+        if (ent.aiTimer <= 0) {
+          ent.aiTimer = 1.5 + Math.random() * 2;
+          ent.facing = Math.random() > 0.5 ? 1 : -1;
+        }
+        ent.vx = ent.facing * 45;
+      }
+
+      ent.vy = Math.min(MAX_FALL_SPEED, ent.vy + GRAVITY * dt);
+      moveAndCollide(ent, dt);
+
+      // Contact damage to player
+      if (player.invulnTimer <= 0 && player.dashTimer <= 0 &&
+          ent.x < player.x + player.w && ent.x + ent.w > player.x &&
+          ent.y < player.y + player.h && ent.y + ent.h > player.y) {
+        damagePlayer(1);
+        player.vx = (player.x > ent.x ? 1 : -1) * 260;
+        player.vy = -220;
+      }
+    }
+
+    // Update Pickups (Floating Coins & Crystals)
+    for (let i = pickups.length - 1; i >= 0; i--) {
+      const p = pickups[i];
+      p.bob += dt * 4;
+      p.vy = Math.min(400, p.vy + 600 * dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.92;
+
+      const tx = Math.floor(p.x / TILE_SIZE);
+      const ty = Math.floor((p.y + 6) / TILE_SIZE);
+      if (isTileSolid(tx, ty)) {
+        p.y = ty * TILE_SIZE - 6;
+        p.vy = 0;
+      }
+
+      // Magnet pull toward knight
+      const pdx = (player.x + player.w / 2) - p.x;
+      const pdy = (player.y + player.h / 2) - p.y;
+      const pdist = Math.hypot(pdx, pdy);
+      if (pdist < 72) {
+        p.x += (pdx / pdist) * 220 * dt;
+        p.y += (pdy / pdist) * 220 * dt;
+      }
+      if (pdist < 22) {
+        if (p.type === 'COIN') {
+          coins++;
+          document.getElementById('coin-count').textContent = coins;
+        } else {
+          crystals++;
+          document.getElementById('crystal-count').textContent = crystals;
+        }
+        pickups.splice(i, 1);
+      }
+    }
+
+    // Update Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 450 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    // Update HUD Readouts
+    document.getElementById('stamina-fill').style.width = `${(player.stamina / player.maxStamina) * 100}%`;
+    const wx = Math.floor(player.x / TILE_SIZE);
+    const wy = Math.floor(player.y / TILE_SIZE);
+    const surf = getSurfaceHeight(wx);
+    const depth = wy - surf;
+    const biome = getBiomeAt(wx);
+
+    let zoneName = 'OVERGROWN AQUEDUCT';
+    if (depth > 35) zoneName = 'ABYSSAL CRYSTAL CAVERNS';
+    else if (depth > 10) zoneName = 'SUNKEN CATACOMBS';
+    else if (biome === 'MESA') zoneName = 'CRIMSON SANDSTONE RUINS';
+    else if (biome === 'FROST') zoneName = 'FROSTSPIRE PEAKS';
+
+    const timePhase = worldTime < 0.2 ? 'DAWN' : (worldTime < 0.55 ? 'DAY' : (worldTime < 0.7 ? 'DUSK' : 'NIGHT'));
+    document.getElementById('biome-title').textContent = zoneName;
+    document.getElementById('coords-text').textContent = `X: ${wx}  DEPTH: ${depth}m  |  DAY ${dayCount} (${timePhase})`;
+  }
+
+  function damagePlayer(amount) {
+    player.hp = Math.max(0, player.hp - amount);
+    player.invulnTimer = 1.1;
+    updateHeartsUI();
+    if (player.hp <= 0) {
+      showToast('Fell in battle! Restored at surface sanctuary.');
+      respawnPlayerOnSurface();
+    }
+  }
+
+  // ============================================================================
+  // 11. MULTI-LAYER PARALLAX BACKGROUND & LIGHTING RENDERER
+  // ============================================================================
+  function getAmbientLightFactor() {
+    // Smooth sine curve: 1.0 at noon (0.375), 0.22 at midnight (0.875)
+    const sun = Math.sin((worldTime - 0.125) * Math.PI * 2);
+    return Math.max(0.22, Math.min(1.0, 0.62 + sun * 0.45));
+  }
+
+  function renderParallaxBackground(W, H) {
+    const ambient = getAmbientLightFactor();
+
+    // 1. Sky Gradient (Day / Dusk / Starry Night)
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    if (ambient > 0.6) {
+      skyGrad.addColorStop(0, '#1e4d6b');
+      skyGrad.addColorStop(0.55, '#46829e');
+      skyGrad.addColorStop(1, '#82b6c2');
+    } else if (ambient > 0.35) {
+      skyGrad.addColorStop(0, '#1e1b4b');
+      skyGrad.addColorStop(0.5, '#7c2d12');
+      skyGrad.addColorStop(1, '#d97706');
+    } else {
+      skyGrad.addColorStop(0, '#060b14');
+      skyGrad.addColorStop(0.6, '#0f1c2e');
+      skyGrad.addColorStop(1, '#1a2e44');
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars at night
+    if (ambient < 0.5) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.5 - ambient) * 1.8})`;
+      for (let i = 0; i < 45; i++) {
+        const sx = ((i * 197 - camera.x * 0.02) % W + W) % W;
+        const sy = (i * 89) % (H * 0.55);
+        ctx.fillRect(sx, sy, (i % 3 === 0) ? 2 : 1, (i % 3 === 0) ? 2 : 1);
+      }
+    }
+
+    // 2. Distant Misty Citadel Spires & Cascading Waterfalls (Parallax 0.12)
+    const castlePeriod = 640;
+    const baseCastleX = -((camera.x * 0.12) % castlePeriod + castlePeriod) % castlePeriod;
+    for (let x = baseCastleX - castlePeriod; x < W + castlePeriod; x += castlePeriod) {
+      const cy = H * 0.44 - camera.y * 0.04;
+      ctx.fillStyle = ambient > 0.45 ? '#2b4c5e' : '#11202e';
+      // Mountain silhouette
+      ctx.beginPath();
+      ctx.moveTo(x - 60, H);
+      ctx.lineTo(x + 120, cy + 20);
+      ctx.lineTo(x + 280, cy - 50);
+      ctx.lineTo(x + 480, cy + 30);
+      ctx.lineTo(x + 680, H);
+      ctx.fill();
+
+      // Gothic Ruined Castle Spires (inspired by screenshot)
+      ctx.fillStyle = ambient > 0.45 ? '#355c6e' : '#162838';
+      ctx.fillRect(x + 240, cy - 85, 24, 140);
+      ctx.fillRect(x + 275, cy - 115, 32, 170);
+      ctx.fillRect(x + 318, cy - 75, 22, 130);
+      // Pointed roofs
+      ctx.beginPath();
+      ctx.moveTo(x + 272, cy - 115); ctx.lineTo(x + 291, cy - 155); ctx.lineTo(x + 310, cy - 115);
+      ctx.fill();
+
+      // Cascading Waterfall Ribbon
+      ctx.fillStyle = ambient > 0.45 ? 'rgba(186, 230, 253, 0.55)' : 'rgba(56, 189, 248, 0.35)';
+      ctx.fillRect(x + 292, cy - 10, 14, 240);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+      const shimmerY = (performance.now() * 0.08) % 24;
+      for (let wy = cy - 10 + shimmerY; wy < cy + 220; wy += 24) {
+        ctx.fillRect(x + 294, wy, 4, 8);
+      }
+    }
+
+    // 3. Ancient Giant Forest Canopy & Aqueduct Arches (Parallax 0.28)
+    const treePeriod = 360;
+    const baseTreeX = -((camera.x * 0.28) % treePeriod + treePeriod) % treePeriod;
+    for (let x = baseTreeX - treePeriod; x < W + treePeriod; x += treePeriod) {
+      const ty = H * 0.52 - camera.y * 0.08;
+      // Giant Ancient Tree Trunks
+      ctx.fillStyle = ambient > 0.45 ? '#182b27' : '#0b1514';
+      ctx.fillRect(x + 40, ty - 180, 48, 420);
+      ctx.fillRect(x + 230, ty - 140, 36, 380);
+
+      // Lush Canopy Clusters
+      ctx.fillStyle = ambient > 0.45 ? '#1f422b' : '#0e2116';
+      ctx.beginPath();
+      ctx.arc(x + 65, ty - 110, 95, 0, Math.PI * 2);
+      ctx.arc(x + 245, ty - 90, 80, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = ambient > 0.45 ? '#2d6336' : '#14301b';
+      ctx.beginPath();
+      ctx.arc(x + 95, ty - 85, 68, 0, Math.PI * 2);
+      ctx.arc(x + 210, ty - 70, 62, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function render() {
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.imageSmoothingEnabled = false;
+
+    renderParallaxBackground(W, H);
+
+    const startWX = Math.floor(camera.x / TILE_SIZE) - 1;
+    const endWX = Math.ceil((camera.x + W) / TILE_SIZE) + 1;
+    const startWY = Math.floor(camera.y / TILE_SIZE) - 1;
+    const endWY = Math.ceil((camera.y + H) / TILE_SIZE) + 1;
+
+    const ambient = getAmbientLightFactor();
+    const pointLights = [
+      // Player subtle warm lantern aura
+      { x: player.x + player.w / 2, y: player.y + player.h / 2, radius: 5.5 * TILE_SIZE, color: 'rgba(255, 220, 150, 0.25)' }
+    ];
+
+    // 1. Render Background Ruin Walls & Foreground Tiles
+    for (let wy = startWY; wy <= endWY; wy++) {
+      for (let wx = startWX; wx <= endWX; wx++) {
+        const sx = Math.floor(wx * TILE_SIZE - camera.x);
+        const sy = Math.floor(wy * TILE_SIZE - camera.y);
+
+        const bg = getBgTile(wx, wy);
+        if (bg !== TILES.AIR && tileCanvases[bg]) {
+          ctx.drawImage(tileCanvases[bg], sx, sy, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = 'rgba(6, 12, 20, 0.55)';
+          ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+        }
+
+        const tile = getTile(wx, wy);
+        if (tile !== TILES.AIR && tileCanvases[tile]) {
+          ctx.drawImage(tileCanvases[tile], sx, sy, TILE_SIZE, TILE_SIZE);
+          const meta = TILE_META[tile];
+          if (meta && meta.light > 0) {
+            pointLights.push({
+              x: sx + camera.x + TILE_SIZE / 2,
+              y: sy + camera.y + TILE_SIZE / 2,
+              radius: meta.light * TILE_SIZE,
+              color: meta.color || '#fbbf24'
+            });
+          }
+        }
+
+        // Mining crack overlay
+        if (miningState.progress > 0 && miningState.wx === wx && miningState.wy === wy) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          const p = miningState.progress;
+          ctx.beginPath();
+          ctx.moveTo(sx + 4, sy + 4);
+          ctx.lineTo(sx + 4 + 16 * p, sy + 4 + 16 * p);
+          if (p > 0.45) {
+            ctx.moveTo(sx + 20, sy + 5);
+            ctx.lineTo(sx + 20 - 15 * p, sy + 5 + 14 * p);
+          }
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 2. Render Floating Pickups (Gold Coins & Glowing Aether Crystals)
+    for (const p of pickups) {
+      const sx = Math.floor(p.x - camera.x);
+      const sy = Math.floor(p.y - camera.y + Math.sin(p.bob) * 3);
+      if (p.type === 'COIN') {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.ellipse(sx, sy, 5, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(sx - 1, sy - 4, 2, 7);
+      } else {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 8); ctx.lineTo(sx + 6, sy); ctx.lineTo(sx, sy + 8); ctx.lineTo(sx - 6, sy);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(sx - 1, sy - 4, 2, 4);
+        pointLights.push({ x: p.x, y: p.y, radius: 2.5 * TILE_SIZE, color: '#38bdf8' });
+      }
+    }
+
+    // 3. Render Entities (Goblins)
+    for (const ent of entities) {
+      drawGoblin(ent);
+    }
+
+    // 4. Render Dash Afterimages & Red-Scarf Knight
+    for (const img of player.afterimages) {
+      ctx.globalAlpha = img.alpha * 0.5;
+      drawKnightSprite(img.x - camera.x, img.y - camera.y, img.facing, 0, 0, true);
+    }
+    ctx.globalAlpha = 1;
+    if (!(player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0)) {
+      drawKnightSprite(player.x - camera.x, player.y - camera.y, player.facing, player.animTime, player.attackTimer);
+    }
+
+    // 5. Render Particles
+    for (const pt of particles) {
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.floor(pt.x - camera.x), Math.floor(pt.y - camera.y), pt.size, pt.size);
+    }
+
+    // 6. Dynamic Darkness & Warm Point-Light Overlay (Underground + Night)
+    const playerDepth = Math.floor(player.y / TILE_SIZE) - getSurfaceHeight(Math.floor(player.x / TILE_SIZE));
+    const undergroundDarkness = Math.max(0, Math.min(0.86, (playerDepth - 4) * 0.032));
+    const nightDarkness = (1 - ambient) * 0.78;
+    const totalDarkness = Math.max(undergroundDarkness, nightDarkness);
+
+    if (totalDarkness > 0.04) {
+      ctx.save();
+      // Draw ambient shadow layer with light cutouts
+      for (const light of pointLights) {
+        const lx = light.x - camera.x;
+        const ly = light.y - camera.y;
+        const grad = ctx.createRadialGradient(lx, ly, 4, lx, ly, light.radius);
+        grad.addColorStop(0, 'rgba(255, 210, 130, 0.22)');
+        grad.addColorStop(1, 'rgba(255, 210, 130, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(lx, ly, light.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 7. Smart Tile Placement / Mining Cursor Indicator
+    const hoverWX = Math.floor(mouse.worldX / TILE_SIZE);
+    const hoverWY = Math.floor(mouse.worldY / TILE_SIZE);
+    const dist = Math.hypot((hoverWX + 0.5) * TILE_SIZE - (player.x + player.w / 2), (hoverWY + 0.5) * TILE_SIZE - (player.y + player.h / 2));
+    const inReach = dist <= REACH_DIST;
+
+    ctx.strokeStyle = inReach ? 'rgba(251, 191, 36, 0.85)' : 'rgba(239, 68, 68, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(
+      Math.floor(hoverWX * TILE_SIZE - camera.x) + 1,
+      Math.floor(hoverWY * TILE_SIZE - camera.y) + 1,
+      TILE_SIZE - 2, TILE_SIZE - 2
+    );
+  }
+
+  function drawKnightSprite(sx, sy, facing, animTime, attackTimer, isGhost = false) {
+    ctx.save();
+    ctx.translate(Math.floor(sx + 8), Math.floor(sy + 15));
+    ctx.scale(facing, 1);
+
+    const stride = Math.sin(animTime) * 3;
+    // Legs
+    ctx.fillStyle = isGhost ? '#ef4444' : '#334155';
+    ctx.fillRect(-5 + stride, 6, 4, 9);
+    ctx.fillRect(1 - stride, 6, 4, 9);
+
+    // Armored Torso
+    ctx.fillStyle = isGhost ? '#dc2626' : '#94a3b8';
+    ctx.fillRect(-6, -5, 12, 12);
+    ctx.fillStyle = isGhost ? '#f87171' : '#e2e8f0';
+    ctx.fillRect(-4, -4, 6, 5);
+
+    // Flowing Red Scarf (signature look from screenshot)
+    const scarfWave = Math.sin(performance.now() * 0.012) * 2;
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-7, -5, 13, 4);
+    ctx.fillRect(-13, -4 + scarfWave, 7, 4);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-11, -4 + scarfWave, 5, 2);
+
+    // Steel Visor Helmet
+    ctx.fillStyle = isGhost ? '#dc2626' : '#cbd5e1';
+    ctx.fillRect(-5, -14, 11, 10);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, -10, 6, 2);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-3, -16, 5, 2);
+
+    // Broadsword & Slash Arc
+    ctx.save();
+    const swingAngle = attackTimer > 0 ? (0.22 - attackTimer) * 14 - 1.1 : 0.25;
+    ctx.translate(4, 1);
+    ctx.rotate(swingAngle);
+    ctx.fillStyle = '#d97706';
+    ctx.fillRect(0, -3, 3, 6);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(3, -1.5, 16, 3);
+    ctx.restore();
+
+    if (attackTimer > 0) {
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(4, 0, 22, -0.9, 0.9);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawGoblin(ent) {
+    const sx = Math.floor(ent.x - camera.x + 8);
+    const sy = Math.floor(ent.y - camera.y + 12);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(ent.facing, 1);
+
+    ctx.fillStyle = ent.hurtTimer > 0 ? '#ffffff' : '#4d7c0f';
+    ctx.fillRect(-5, -2, 10, 10); // Body
+    ctx.fillStyle = ent.hurtTimer > 0 ? '#ffffff' : '#65a30d';
+    ctx.fillRect(-6, -10, 12, 9); // Head
+    ctx.fillRect(-9, -8, 3, 3);  // Ear
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(2, -7, 2, 2);   // Eye
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(-5, 8, 3, 4); ctx.fillRect(2, 8, 3, 4); // Feet
+    // Dagger
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(5, 1, 8, 2);
+    ctx.restore();
+  }
+
+  // ============================================================================
+  // 12. MINIMAP & HUD INTERFACE UPDATES
+  // ============================================================================
+  const minimapCanvas = document.getElementById('minimap-canvas');
+  const mctx = minimapCanvas.getContext('2d');
+
+  function renderMinimap() {
+    const mw = minimapCanvas.width;
+    const mh = minimapCanvas.height;
+    mctx.fillStyle = '#08121c';
+    mctx.fillRect(0, 0, mw, mh);
+
+    const pwx = Math.floor(player.x / TILE_SIZE);
+    const pwy = Math.floor(player.y / TILE_SIZE);
+    const scaleX = 2, scaleY = 2;
+    const halfCols = Math.floor(mw / (2 * scaleX));
+    const halfRows = Math.floor(mh / (2 * scaleY));
+
+    const colorMap = {
+      [TILES.GRASS]: '#489c3e',
+      [TILES.DIRT]: '#583823',
+      [TILES.STONE]: '#475569',
+      [TILES.MOSSY_BRICK]: '#388e3c',
+      [TILES.SAND]: '#eab308',
+      [TILES.SNOW_GRASS]: '#f8fafc',
+      [TILES.CRYSTAL_ORE]: '#38bdf8',
+      [TILES.GOLD_ORE]: '#fbbf24',
+      [TILES.LAVA]: '#f97316',
+      [TILES.DEEP_SLATE]: '#1e293b'
+    };
+
+    for (let dy = -halfRows; dy < halfRows; dy++) {
+      for (let dx = -halfCols; dx < halfCols; dx++) {
+        const t = getTile(pwx + dx, pwy + dy);
+        if (t !== TILES.AIR && colorMap[t]) {
+          mctx.fillStyle = colorMap[t];
+          mctx.fillRect((dx + halfCols) * scaleX, (dy + halfRows) * scaleY, scaleX, scaleY);
+        }
+      }
+    }
+
+    // Knight marker
+    mctx.fillStyle = '#ef4444';
+    mctx.fillRect(mw / 2 - 2, mh / 2 - 2, 4, 4);
+    mctx.fillStyle = '#ffffff';
+    mctx.fillRect(mw / 2 - 1, mh / 2 - 1, 2, 2);
+  }
+
+  function updateHeartsUI() {
+    const container = document.getElementById('hearts-container');
+    container.innerHTML = '';
+    for (let i = 0; i < player.maxHp; i++) {
+      const full = i < player.hp;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 16 16');
+      svg.setAttribute('class', 'heart-icon');
+      svg.innerHTML = `<path d="M2 5a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 4-6 8-6 8S2 9 2 5z" fill="${full ? '#ef4444' : '#1e293b'}" stroke="#0f172a" stroke-width="1.5"/>` +
+                      (full ? `<rect x="4" y="4" width="2" height="2" fill="#fca5a5"/>` : '');
+      container.appendChild(svg);
+    }
+  }
+
+  function selectHotbarSlot(idx) {
+    selectedSlot = idx;
+    updateHotbarUI();
+  }
+
+  function updateHotbarUI() {
+    const bar = document.getElementById('hotbar');
+    bar.innerHTML = '';
+    hotbar.forEach((slot, i) => {
+      const div = document.createElement('div');
+      div.className = 'hotbar-slot' + (i === selectedSlot ? ' selected' : '');
+      div.onclick = () => selectHotbarSlot(i);
+
+      const keyTag = document.createElement('span');
+      keyTag.className = 'slot-key';
+      keyTag.textContent = i + 1;
+      div.appendChild(keyTag);
+
+      if (slot && (slot.isTool || slot.count > 0)) {
+        const icon = document.createElement('canvas');
+        icon.width = 16; icon.height = 16;
+        icon.className = 'slot-canvas';
+        const ictx = icon.getContext('2d');
+        ictx.imageSmoothingEnabled = false;
+
+        if (slot.isTool) {
+          // Draw Pick-Blade icon
+          ictx.fillStyle = '#92400e'; ictx.fillRect(3, 11, 2, 2); ictx.fillRect(5, 9, 2, 2); ictx.fillRect(7, 7, 2, 2);
+          ictx.fillStyle = '#cbd5e1'; ictx.fillRect(8, 3, 5, 2); ictx.fillRect(11, 4, 2, 5);
+        } else if (tileCanvases[slot.id]) {
+          ictx.drawImage(tileCanvases[slot.id], 0, 0);
+        }
+        div.appendChild(icon);
+
+        if (!slot.isTool) {
+          const cnt = document.createElement('span');
+          cnt.className = 'slot-count';
+          cnt.textContent = slot.count;
+          div.appendChild(cnt);
+        }
+      }
+      bar.appendChild(div);
+    });
+
+    const cur = hotbar[selectedSlot];
+    document.getElementById('item-tooltip').textContent = cur && (cur.isTool || cur.count > 0)
+      ? `${selectedSlot + 1}: ${cur.name}`
+      : `${selectedSlot + 1}: Empty Slot`;
+  }
+
+  function renderCraftingRecipes() {
+    const list = document.getElementById('recipe-list');
+    list.innerHTML = '';
+    RECIPES.forEach((rec) => {
+      let canCraft = true;
+      const costLabels = [];
+
+      rec.cost.forEach((c) => {
+        if (c.coin) {
+          costLabels.push(`${c.coin} Gold`);
+          if (coins < c.coin) canCraft = false;
+        } else if (c.crystal) {
+          costLabels.push(`${c.crystal} Crystal`);
+          if (crystals < c.crystal) canCraft = false;
+        } else {
+          costLabels.push(`${c.count}x ${TILE_META[c.id].name}`);
+          if (getItemCount(c.id) < c.count) canCraft = false;
+        }
+      });
+
+      const el = document.createElement('div');
+      el.className = 'recipe-item' + (canCraft ? '' : ' disabled');
+      el.innerHTML = `
+        <div class="recipe-info">
+          <div class="recipe-name">${rec.name}</div>
+          <div class="recipe-cost">Needs: ${costLabels.join(', ')}</div>
+        </div>
+        <div style="font-size:9px; color:#fbbf24;">CRAFT</div>
+      `;
+      el.onclick = () => {
+        if (!canCraft) return;
+        rec.cost.forEach((c) => {
+          if (c.coin) { coins -= c.coin; document.getElementById('coin-count').textContent = coins; }
+          else if (c.crystal) { crystals -= c.crystal; document.getElementById('crystal-count').textContent = crystals; }
+          else consumeItem(c.id, c.count);
+        });
+        if (rec.heal) {
+          player.hp = player.maxHp;
+          updateHeartsUI();
+          showToast('Restored all 5 hearts!');
+        } else {
+          addItemToInventory(rec.outId, rec.outCount);
+          showToast(`Crafted ${rec.name}!`);
+        }
+        renderCraftingRecipes();
+      };
+      list.appendChild(el);
+    });
+  }
+
+  function toggleModal(id) {
+    const el = document.getElementById(id);
+    const willOpen = !el.classList.contains('open');
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+    if (willOpen) {
+      el.classList.add('open');
+      if (id === 'craft-modal') renderCraftingRecipes();
+    }
+  }
+
+  function toggleClickMode() {
+    clickMode = clickMode === 'MINE' ? 'BUILD' : 'MINE';
+    const btn = document.getElementById('btn-mode');
+    btn.innerHTML = clickMode === 'MINE' ? '⛏<span>MINE</span>' : '🧱<span>BUILD</span>';
+    showToast(`Primary Click Mode: ${clickMode}`);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // Modal & Seed Button Events
+  document.getElementById('btn-craft').onclick = () => toggleModal('craft-modal');
+  document.getElementById('close-craft').onclick = () => toggleModal('craft-modal');
+  document.getElementById('btn-menu').onclick = () => toggleModal('world-modal');
+  document.getElementById('close-world').onclick = () => toggleModal('world-modal');
+  document.getElementById('btn-mode').onclick = toggleClickMode;
+
+  document.getElementById('btn-apply-seed').onclick = () => {
+    const val = document.getElementById('seed-input').value.trim() || 'AETHER-1';
+    loadWorldSeed(val);
+    toggleModal('world-modal');
+  };
+  document.getElementById('btn-random-seed').onclick = () => {
+    const prefixes = ['AQUEDUCT', 'VERDANT', 'CRYSTAL', 'MYTHRIL', 'ELDEN'];
+    const newSeed = `${prefixes[Math.floor(Math.random() * prefixes.length)]}-${Math.floor(1000 + Math.random() * 9000)}`;
+    document.getElementById('seed-input').value = newSeed;
+    loadWorldSeed(newSeed);
+    toggleModal('world-modal');
+  };
+  document.getElementById('btn-copy-seed').onclick = () => {
+    const inp = document.getElementById('seed-input');
+    inp.select();
+    document.execCommand('copy');
+    showToast(`Copied seed: ${inp.value}`);
+  };
+  document.getElementById('btn-respawn').onclick = () => {
+    respawnPlayerOnSurface();
+    toggleModal('world-modal');
+  };
+  document.getElementById('btn-time').onclick = () => {
+    worldTime = (worldTime + 0.25) % 1;
+    showToast('Time advanced by 6 hours!');
+  };
+
+  function loadWorldSeed(seedStr) {
+    worldSeedStr = seedStr;
+    worldSeedNum = hashString(seedStr);
+    chunks.clear();
+    exploredChunks.clear();
+    entities = [];
+    pickups = [];
+    particles = [];
+    player.x = 0;
+    respawnPlayerOnSurface();
+    camera.x = player.x - canvas.width / 2;
+    camera.y = player.y - canvas.height / 2;
+    showToast(`Generated Infinite World: ${seedStr}`);
+  }
+
+  // ============================================================================
+  // 13. RESIZE & MAIN ANIMATION LOOP
+  // ============================================================================
+  function handleResize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', handleResize);
+
+  let lastTime = 0;
+  let minimapTimer = 0;
+
+  function gameLoop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+    lastTime = timestamp;
+
+    update(dt);
+    render();
+
+    minimapTimer += dt;
+    if (minimapTimer >= 0.25) {
+      renderMinimap();
+      minimapTimer = 0;
+    }
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  window.onload = () => {
+    handleResize();
+    generateTileTextures();
+    drawKnightPortrait();
+    updateHeartsUI();
+    updateHotbarUI();
+    loadWorldSeed(worldSeedStr);
+    requestAnimationFrame(gameLoop);
+  };
+})();
+</script>
+</body>
+</html>
